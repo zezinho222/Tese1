@@ -16,7 +16,7 @@ import NotificationsPage from '../pages/NotificationsPage';
 import ConnectModulePage from '../pages/ConnectModulePage';
 import ScanModulesPage   from '../pages/ScanModulesPage';
 import ChartFullscreenPage from '../pages/ChartFullscreenPage';
-import PrivacyPolicyPage from '../pages/PrivacyPolicyPage';
+import PrivacyPolicyPage from '../pages/Privacypolicypage';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();

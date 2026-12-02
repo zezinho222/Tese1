@@ -32,7 +32,6 @@ export default function ModulesPage({ navigation }) {
   const [moduleToRemove, setModuleToRemove] = useState(false);
   const [removing, setRemoving]           = useState(false);
   const [error, setError]                 = useState('');
-  const [showWifiModal, setShowWifiModal] = useState(false);
   const [online, setOnline]               = useState(true);
   const [syncError, setSyncError]         = useState(null); 
 
@@ -78,12 +77,7 @@ export default function ModulesPage({ navigation }) {
     }
   };
 
-  const handleConnectPress = () => setShowWifiModal(true);
-
-  const handleWifiConfirm = () => {
-    setShowWifiModal(false);
-    navigation.navigate('ScanModules');
-  };
+  const handleConnectPress = () => navigation.navigate('ScanModules');
 
   {/* 
   const batteryColor = (b) => {
@@ -226,45 +220,6 @@ export default function ModulesPage({ navigation }) {
           </TouchableOpacity>
         </ScrollView>
       )}
-
-      {/* Aviso WiFi */}
-      <Modal
-        visible={showWifiModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowWifiModal(false)}
-      >
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowWifiModal(false)}>
-          <TouchableOpacity style={styles.modalCard} activeOpacity={1}>
-            <View style={styles.modalIconWrap}>
-              <Text style={styles.modalIcon}>📶</Text>
-            </View>
-            <Text style={styles.modalTitle}>Ligação Wi-Fi necessária</Text>
-            <Text style={styles.modalSubtitle}>
-              Antes de continuar, liga o teu telemóvel à rede Wi-Fi do módulo ErgoControl nas definições do sistema.
-            </Text>
-            <View style={[sharedStyles.helperBox, { marginBottom: 4 }]}>
-              <Text style={[sharedStyles.helperText, { textAlign: 'center', fontStyle: 'normal' }]}>
-                🔐 Rede: <Text style={{ fontWeight: '700', color: colors.text.primary }}>Wearable EMG</Text>
-              </Text>
-            </View>
-            <TouchableOpacity
-              style={[sharedStyles.primaryButton, { marginTop: 4 }]}
-              onPress={handleWifiConfirm}
-              activeOpacity={0.85}
-            >
-              <Text style={[sharedStyles.primaryButtonText, { fontSize: 16 }]}>Já estou ligado - Continuar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[sharedStyles.primaryButton, sharedStyles.cancelButton, { marginTop: 0 }]}
-              onPress={() => setShowWifiModal(false)}
-              activeOpacity={0.85}
-            >
-              <Text style={sharedStyles.cancelButtonText}>Cancelar</Text>
-            </TouchableOpacity>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
 
       {/* Confirmar desligar */}
       <Modal
@@ -484,19 +439,11 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
     gap: 12,
   },
-  modalIconWrap: { alignItems: 'center', marginBottom: 4 },
-  modalIcon: { fontSize: 40 },
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
     color: colors.text.primary,
     textAlign: 'center',
     lineHeight: 26,
-  },
-  modalSubtitle: {
-    fontSize: 14,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    lineHeight: 21,
   },
 });

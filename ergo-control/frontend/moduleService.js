@@ -3,7 +3,17 @@ import NetInfo from '@react-native-community/netinfo';
 import { Buffer } from 'buffer';
 import { createPacketTracker } from './utils/packetLoss';
 
-const MODULE_IP   = '192.168.4.1';
+import { isSensorIP, rememberSensorIP } from './sensorSetup';
+
+// Default for existing callers using the original firmware.
+let sensorHost = '192.168.4.1';
+let useHotspot = true;
+let pendingSave = false;
+let opening = false;
+let connected = false;
+let disconnectJob = null;
+let wifiJob = Promise.resolve();
+
 const MODULE_PORT = 1234;
 
 const SYNC_WORD    = 0xDEADBEEF;
@@ -84,28 +94,16 @@ function stopWifiWatch() {
   }
 }
 
-// Força o Android a usar a rede Wi-Fi do módulo para o tráfego, mesmo sem internet
-async function bindToModuleWifi() {
-  try {
+// Serialize routing changes so a late release cannot undo a new bind.
+function setModuleWifi(force) {
+  const change = wifiJob.then(async () => {
+    if (wifiForced === force) return;
     const WifiManager = require('react-native-wifi-reborn').default;
-    await WifiManager.forceWifiUsage(true);
-    wifiForced = true;
-  } catch (e) {
-    console.log('[ModuleService] forceWifiUsage(true) falhou:', e);
-  }
-}
-
-// Liberta o forçar de Wi-Fi quando já não é preciso
-async function releaseModuleWifi() {
-  if (!wifiForced) return;
-  try {
-    const WifiManager = require('react-native-wifi-reborn').default;
-    await WifiManager.forceWifiUsage(false);
-  } catch (e) {
-    console.log('[ModuleService] forceWifiUsage(false) falhou:', e);
-  } finally {
-    wifiForced = false;
-  }
+    await WifiManager.forceWifiUsageWithOptions(force, { noInternet: true });
+    wifiForced = force;
+  });
+  wifiJob = change.catch(() => {});
+  return change;
 }
 
 // Parsing de frames binários (EMG / DUAL)
@@ -237,12 +235,26 @@ function handleIncomingData(data, onData) {
 
 // 
 const moduleService = {
+  getConnectedHost() {
+    return connected ? sensorHost : null;
+  },
+
+  selectEndpoint(host, { hotspot = false, saveAfterConnect = false } = {}) {
+    if (socket || opening || disconnectJob) throw new Error('Disconnect the sensor before changing its network.');
+    if (!isSensorIP(host)) throw new Error('Invalid sensor IP address.');
+    sensorHost = host;
+    useHotspot = hotspot;
+    pendingSave = saveAfterConnect;
+  },
+
   // Testa se o módulo responde numa ligação TCP
-  isModuleReachable() {
+  async isModuleReachable() {
+    if (socket) return connected;
+    if (opening) return false;
     return new Promise((resolve) => {
       let settled = false;
       const testSocket = TcpSocket.createConnection(
-        { port: MODULE_PORT, host: MODULE_IP },
+        { port: MODULE_PORT, host: sensorHost },
         () => {
           if (settled) return;
           settled = true;
@@ -270,40 +282,58 @@ const moduleService = {
 
   // Estabelece a ligação TCP ao módulo
   async connect({ onOpen, onClose, onError, onData } = {}) {
-    if (socket) {
+    if (connected) {
       onOpen && onOpen();
       return;
     }
-    if (socket && socket.readyState === 0) return;
+    if (socket || opening || disconnectJob) {
+      onError && onError(new Error('Sensor connection already in progress.'));
+      return;
+    }
 
     recvBuffer = Buffer.alloc(0);
     textLineBuf = '';
     expectedClose = false;
 
-    await bindToModuleWifi();
-
+    opening = true;
     try {
-      socket = TcpSocket.createConnection(
-        { port: MODULE_PORT, host: MODULE_IP },
+      await setModuleWifi(useHotspot);
+      if (expectedClose) throw new Error('Sensor connection cancelled.');
+      const client = TcpSocket.createConnection(
+        { port: MODULE_PORT, host: sensorHost },
         () => {
-          console.log(`[ModuleService] TCP ligado a ${MODULE_IP}:${MODULE_PORT}`);
+          if (socket !== client) return;
+          connected = true;
+          if (pendingSave) {
+            rememberSensorIP(sensorHost).catch(error => {
+              console.warn('[ModuleService] Could not save sensor address:', error);
+            });
+            pendingSave = false;
+          }
+          console.log(`[ModuleService] TCP ligado a ${sensorHost}:${MODULE_PORT}`);
           try { socket.setKeepAlive(true, 1000); } catch {}
           startWifiWatch();
 
           setTimeout(() => {
-            onOpen && onOpen();
+            if (socket === client) onOpen && onOpen();
           }, 300);
         }
       );
 
-      socket.on('data', (data) => handleIncomingData(data, onData));
+      socket = client;
+      client.on('data', (data) => {
+        if (socket === client) handleIncomingData(data, onData);
+      });
 
-      socket.on('close', () => {
+      client.on('close', () => {
+        if (socket !== client) { onClose && onClose(); return; }
+        connected = false;
         console.log('[ModuleService] TCP fechado');
         socket = null;
         appliedOffset = null;
         appliedFreq   = null;
         stopWifiWatch();
+        setModuleWifi(false).catch(error => console.warn('[ModuleService] Wi-Fi release:', error));
         onClose && onClose();
         if (!expectedClose) {
           // Ligação caiu sem ter sido pedida (si do alcance da
@@ -312,41 +342,51 @@ const moduleService = {
         }
       });
 
-      socket.on('error', (e) => {
+      client.on('error', (e) => {
+        if (socket !== client) return;
         console.log('[ModuleService] Erro TCP:', e?.message ?? e);
         onError && onError(e);
       });
     } catch (e) {
+      await setModuleWifi(false).catch(error => console.warn('[ModuleService] Wi-Fi release:', error));
       console.log('[ModuleService] Falha ao criar socket TCP:', e);
       onError && onError(e);
+    } finally {
+      opening = false;
     }
   },
 
   // Fecha a ligação
-  async disconnect() {
-    if (socket) {
-      const s = socket;
-      socket = null;
-      expectedClose = true; 
-      try {
-        s.end();
-        await new Promise((r) => setTimeout(r, 200));
-      } catch (e) {
-      }
-      try { s.destroy(); } catch (e) {}
-    }
-    currentMode   = 'IDLE';
+  disconnect() {
+    if (disconnectJob) return disconnectJob;
+    expectedClose = true;
+    connected = false;
+    const client = socket;
+    socket = null;
+    stopWifiWatch();
+    currentMode = 'IDLE';
     requestedMode = 'IDLE';
     appliedOffset = null;
-    appliedFreq   = null;
-    await releaseModuleWifi();
+    appliedFreq = null;
+    disconnectJob = (async () => {
+      if (client) {
+        try {
+          client.end();
+          await new Promise(resolve => setTimeout(resolve, 200));
+        } finally {
+          client.destroy();
+        }
+      }
+    })().finally(() => setModuleWifi(false)).finally(() => { disconnectJob = null; });
+    return disconnectJob;
   },
   async ensureConnected({ offsetValue, freqValue } = {}) {
-    if (!socket) {
+    if (!connected) {
       const ok = await new Promise((resolve) => {
         this.connect({
           onOpen: () => resolve(true),
           onError: () => resolve(false),
+          onClose: () => resolve(false),
         });
       });
       if (!ok) return false;

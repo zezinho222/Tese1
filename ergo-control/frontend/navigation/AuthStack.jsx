@@ -5,7 +5,7 @@ import WelcomePage  from '../pages/auth/WelcomePage';
 import LoginPage    from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import RecoverPage  from '../pages/auth/RecoverPage';
-import PrivacyPolicyPage from '../pages/PrivacyPolicyPage';
+import PrivacyPolicyPage from '../pages/Privacypolicypage';
 
 const Stack = createNativeStackNavigator();
 
