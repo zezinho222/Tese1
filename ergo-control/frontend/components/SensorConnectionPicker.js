@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Button, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Button, Modal, ScrollView, Text, TextInput, View, TouchableOpacity } from 'react-native';
 import moduleService from '../moduleService';
 import { createSensorHotspot, provisionSensor, savedSensorIP, isSensorIP } from '../sensorSetup';
+import { sharedStyles } from '../utils/shared-Styles';
+import {Ionicons} from '@expo/vector-icons';
 
 // Mount for one connection attempt. Parent unmounts on Cancel or onSelected.
 export default function SensorConnectionPicker({ onCancel, onSelected }) {
@@ -61,20 +63,35 @@ export default function SensorConnectionPicker({ onCancel, onSelected }) {
   }
 
   const setup = step === 'setupHotspot' || step === 'setupLan';
-  const button = (label, action, disabled = false) =>
-    <Button title={label} onPress={action} disabled={busy || disabled} />;
+  const button = (label, action, disabled = false, iconName = null) => {
+    const isDisabled = busy || disabled;
+
+    return (
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityState={{ disabled: isDisabled }}
+        style={[sharedStyles.primaryButton, isDisabled && {opacity:0.5}]}
+        onPress={action}
+        activeOpacity={0.85}
+        disabled={isDisabled}
+      >
+        {iconName && <Ionicons name={iconName} size={30} color='white' />}
+        <Text style={sharedStyles.primaryButtonText}>{label}</Text>
+      </TouchableOpacity>
+      );
+    }
 
   return (
     <Modal visible animationType="slide" onRequestClose={() => { if (!locked.current) onCancel(); }}>
-      <ScrollView contentContainerStyle={{ padding: 28, paddingTop: 60, gap: 16 }}
+      <ScrollView contentContainerStyle={{ padding: 28, paddingTop: 60, gap: 24 }}
         keyboardShouldPersistTaps="handled">
-        <Text style={{ fontSize: 22, fontWeight: '600' }}>Ligar ao Sensor 2</Text>
+        <Text style={{ fontSize: 22, fontWeight: '600' }}>Ligar ao Sensor 2 📡</Text>
         {step === 'choose' ? (
-          <View style={{ gap: 12 }}>
-            {button('Criar hotspot', () => move('setupHotspot'))}
-            {button('Usar rede Wi-Fi guardada', () => run(useSaved))}
-            {button('Nova rede Wi-Fi', () => move('setupLan'))}
-          </View>
+          <>
+            {button('Criar hotspot', () => move('setupHotspot'), false, 'radio-outline')}
+            {button('Usar rede Wi-Fi guardada', () => run(useSaved), false, 'bookmark-outline')}
+            {button('Nova rede Wi-Fi', () => move('setupLan'), false, 'wifi-outline')}
+          </>
         ) : setup ? (
           <>
             <Text>Nas definições de Wi-Fi do Android, liga-te a “ErgoWear Sensor 2 Setup” e regressa à aplicação.</Text>
@@ -100,7 +117,9 @@ export default function SensorConnectionPicker({ onCancel, onSelected }) {
         )}
         {busy && <ActivityIndicator />}
         {!!error && <Text accessibilityRole="alert">{error}</Text>}
-        {button('Cancelar', onCancel)}
+        <>
+        {button('Cancelar', onCancel, false, 'close-outline')}
+        </>
       </ScrollView>
     </Modal>
   );
