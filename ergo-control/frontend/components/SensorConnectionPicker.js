@@ -85,7 +85,7 @@ export default function SensorConnectionPicker({ onCancel, onSelected }) {
     <Modal visible animationType="slide" onRequestClose={() => { if (!locked.current) onCancel(); }}>
       <ScrollView contentContainerStyle={{ padding: 28, paddingTop: 60, gap: 24 }}
         keyboardShouldPersistTaps="handled">
-        <Text style={{ fontSize: 22, fontWeight: '600' }}>Ligar ao Sensor 2 📡</Text>
+        <Text style={{ fontSize: 22, fontWeight: '600' }}>Ligar Sensor 📡</Text>
         {step === 'choose' ? (
           <>
             {button('Criar hotspot', () => move('setupHotspot'), false, 'radio-outline')}

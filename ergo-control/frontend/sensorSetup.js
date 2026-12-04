@@ -89,3 +89,15 @@ export function provisionSensor(ssid, password) {
     throw new Error('No sensor IP after 30 seconds. Check the setup Wi-Fi and target credentials.');
   });
 }
+
+export function checkSetupSensor() {
+  return onSetupWifi(async () => {
+    const status = await request('/status', null, 2500);
+
+    return (
+      status === 'Waiting for credentials.' ||
+      status === 'Joining target Wi-Fi...' ||
+      isSensorIP(status)
+    );
+  });
+}

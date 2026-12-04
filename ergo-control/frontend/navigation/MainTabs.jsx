@@ -14,7 +14,7 @@ import HistoryDetailPage from '../pages/HistoryDetailPage';
 import PersonalDataPage from '../pages/PersonalDataPage';
 import NotificationsPage from '../pages/NotificationsPage';
 import ConnectModulePage from '../pages/ConnectModulePage';
-import ScanModulesPage   from '../pages/ScanModulesPage';
+import ScanModulesPage   from '../pages/ScanModulesPage.js';
 import ChartFullscreenPage from '../pages/ChartFullscreenPage';
 import PrivacyPolicyPage from '../pages/Privacypolicypage';
 
