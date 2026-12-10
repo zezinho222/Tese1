@@ -200,7 +200,7 @@ export default function ScanModulesPage({ navigation }) {
   }
 
   const hasDevice = found || saved;
-  const canChoose = !scanning && !busy && (selected || !hasDevice);
+  const canChoose = !scanning && !busy && found && selected;
 
   return (
     <SafeAreaView style={styles.container}>

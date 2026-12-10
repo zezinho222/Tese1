@@ -113,6 +113,24 @@ function setModuleWifi(force) {
 // Alimenta os buffers de monitorização/calibração
 // Notifica os listeners
 */
+let latestBatteryPercent = null;
+const batteryListeners = new Set();
+
+export function getBatteryPercent() {
+  return latestBatteryPercent;
+}
+
+export function subscribeBattery(listener) {
+  batteryListeners.add(listener);
+  return () => batteryListeners.delete(listener);
+}
+
+function setBatteryPercent(percent) {
+  if (percent === latestBatteryPercent) return;
+  latestBatteryPercent = percent;
+  batteryListeners.forEach(listener => listener());
+}
+
 function tryParseBinaryFrames(onData) {
   while (true) {
     const syncIdx = recvBuffer.indexOf(SYNC_PATTERN);
@@ -141,8 +159,12 @@ function tryParseBinaryFrames(onData) {
       continue;
     }
 
+
+    const battery = recvBuffer.readUInt16LE(headerLen + nsamp * 2 + imusamp * 8);
+
     // dataEnd = fim das amostras
     const dataEnd  = headerLen + imusamp * 8 + nsamp * 2;
+
     const frameLen = dataEnd + trailerLen;
 
     if (recvBuffer.length < dataEnd) return;
@@ -192,7 +214,13 @@ function tryParseBinaryFrames(onData) {
       if (!emgOnly) imuBuffer.push(...imuSamples);
     }
 
-    const parsed = { type: 'FRAME', emg: emgOut, imu: imuOut };
+    const parsed = { type: 'FRAME', emg: emgOut, imu: imuOut, battery: battery};
+
+    const value = parsed.battery;
+
+    if (Number.isInteger(value) && value >= 0 && value <= 100) {
+      setBatteryPercent(value);
+    }
     listeners.forEach((cb) => cb(frame, parsed));
     onData && onData(frame, parsed);
   }
@@ -364,6 +392,7 @@ const moduleService = {
     const client = socket;
     socket = null;
     stopWifiWatch();
+    setBatteryPercent(null);
     currentMode = 'IDLE';
     requestedMode = 'IDLE';
     appliedOffset = null;

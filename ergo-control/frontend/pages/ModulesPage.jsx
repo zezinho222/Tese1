@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useSyncExternalStore } from 'react';
 import {
   View,
   Text,
@@ -18,10 +18,18 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../api';
 import syncService from '../syncService';
 import { adcToVolts } from '../utils/emgProcessing';
+import {getBatteryPercent, subscribeBattery } from '../moduleService';
 
 const STORAGE_KEY = '@ergocontrol/connected_module';
 
 const SENSOR_LABELS = { EMG: 'sEMG', IMU: 'IMU', DUAL: 'sEMG + IMU' };
+
+function batteryColor(percent) {
+  if (percent == null) return colors.text.secondary;
+  if (percent >= 60)   return colors.secondary;
+  if (percent >= 30)   return colors.text.yellow;
+  return colors.text.red;
+}
 
 export default function ModulesPage({ navigation }) {
   const { token } = useAuth();
@@ -35,6 +43,7 @@ export default function ModulesPage({ navigation }) {
   const [online, setOnline]               = useState(true);
   const [syncError, setSyncError]         = useState(null); 
   const [showWifiModal, setShowWifiModal] = useState(false);
+  const batteryPercent = useSyncExternalStore(subscribeBattery, getBatteryPercent);
 
   // Carregar módulo
   const loadModule = async (isRefresh = false) => {
@@ -154,8 +163,8 @@ export default function ModulesPage({ navigation }) {
                 </View>
               )}
 
-              {/* Offset e Frequência */}
-              {(localModule.offsetLabel || localModule.freqHz) && (
+              {/* Offset, Frequência e Ganho*/}
+              {(localModule.offsetLabel || localModule.freqHz || localModule.gain) && (
                 <View style={styles.configRow}>
                   {localModule.offsetLabel && (
                     <View style={styles.configItem}>
@@ -169,6 +178,12 @@ export default function ModulesPage({ navigation }) {
                       <Text style={styles.configValue}>{localModule.freqHz} Hz</Text>
                     </View>
                   )}
+                  {localModule.gainValue && (
+                    <View style={styles.configItem}>
+                      <Text style={styles.configLabel}>Ganho</Text>
+                      <Text style={styles.configValue}>{localModule.gainValue} </Text>
+                    </View>
+                  )}
                   {localModule.mvc != null && (
                     <View style={styles.configItem}>
                       <Text style={styles.configLabel}>MVC (V)</Text>
@@ -178,24 +193,25 @@ export default function ModulesPage({ navigation }) {
                 </View>
               )}
 
-              {/* Bateria
+              {/* Bateria */}
+              {
               <View style={styles.batteryRow}>
                 <Text style={styles.batteryLabel}>Bateria</Text>
                 <View style={styles.batteryBarWrap}>
-                  {localModule.battery != null && (
+                  {batteryPercent != null && (
                     <View
                       style={[
                         styles.batteryBar,
-                        { width: `${localModule.battery}%`, backgroundColor: batteryColor(localModule.battery) },
+                        { width: `${batteryPercent}%`, backgroundColor: batteryColor(batteryPercent) },
                       ]}
                     />
                   )}
                 </View>
-                <Text style={[styles.batteryPct, { color: batteryColor(localModule.battery) }]}>
-                  {localModule.battery != null ? `${localModule.battery}%` : '-'}
+                <Text style={[styles.batteryPct, { color: batteryColor(batteryPercent) }]}>
+                  {batteryPercent != null ? `${batteryPercent}%` : '-'}
                 </Text>
               </View>
-              */}
+              }
 
               <TouchableOpacity
                 style={[sharedStyles.redButton, styles.disconnectBtn]}
@@ -433,7 +449,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.text.primary,
   },
-  /*
+  
   batteryRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -458,7 +474,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     width: 36,
     textAlign: 'right',
-  },*/
+  },
+
   disconnectBtn: {
     paddingVertical: 12,
     borderRadius: 18,

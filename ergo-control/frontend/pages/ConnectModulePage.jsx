@@ -54,8 +54,9 @@ const SENSORS = [
 // step: 0 = seleção | 1 = POT | 2 = FREQ | 3 = a gravar
 const STEP_SELECTION = 0;
 const STEP_POT       = 1;
-const STEP_FREQ      = 2;
-const STEP_SAVING    = 3;
+const STEP_GAIN      = 2;
+const STEP_FREQ      = 3;
+const STEP_SAVING    = 4;
 
 // Página principal
 export default function ConnectModulePage({ navigation }) {
@@ -71,6 +72,9 @@ export default function ConnectModulePage({ navigation }) {
 
   // Modal FREQ
   const [freqHz,          setFreqHz]          = useState(2000);
+
+  // Modal GAIN
+  const [gainValue,      setGainValue]        = useState(19);
 
   const [error,           setError]           = useState('');
   const [saving,          setSaving]          = useState(false);
@@ -115,8 +119,22 @@ export default function ConnectModulePage({ navigation }) {
     }
     setError('');
     // Envia comando POT + valor ao módulo
-    moduleService.sendCommand('POT');
+    moduleService.sendCommand('OFFSET');
     moduleService.sendCommand(String(selectedOffset.value));
+    setModalStep(STEP_GAIN);
+  };
+
+  // Confirmar GAIN
+  const handleConfirmGain = async () => {
+    const gainValue    = gainValue
+    const sensorString = getSensorString();
+
+    // Envia comando GAIN + valor ao módulo
+    moduleService.sendCommand('GAIN');
+    moduleService.sendCommand(String(gainValue));
+    
+    setError('');
+    setSaving(true);
     setModalStep(STEP_FREQ);
   };
 
@@ -145,6 +163,7 @@ export default function ConnectModulePage({ navigation }) {
       // se mostra (o freqValue continua a ser enviado ao módulo, é interno)
       freqHz:          semgOn ? freqHz : null,
       freqValue,
+      gainValue,
       calibrated:      { sEMG: false, IMU: imuOn },
       mvc:             null,
     };
@@ -459,6 +478,64 @@ export default function ConnectModulePage({ navigation }) {
         </View>
       </Modal>
 
+      {/* Escolha de Ganho */}
+      <Modal
+        visible={modalStep === STEP_GAIN}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCancelModal}
+      >
+        <View style={styles.overlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconWrap}>
+              <Text style={styles.modalIcon}>💪</Text>
+            </View>
+            <Text style={styles.modalTitle}>Ganho do Amplificador</Text>
+            <Text style={styles.modalSubtitle}>
+              Escolhe o ganho do amplificador (entre 19 e 165).
+            </Text>
+
+            {/* Valor atual */}
+            <View style={styles.gainValueWrap}>
+              <Text style={styles.gainValue}>{gainValue}</Text>
+            </View>
+
+            {/* Slider */}
+            <Slider
+              style={{ width: '100%', height: 40 }}
+              minimumValue={19}
+              maximumValue={165}
+              step={10}
+              value={gainValue}
+              onValueChange={(v) => setGainValue(Math.round(v))}
+              minimumTrackTintColor={colors.primary}
+              maximumTrackTintColor={colors.border}
+              thumbTintColor={colors.primary}
+            />
+
+            <View style={styles.gainRange}>
+              <Text style={styles.gainRangeText}>Min</Text>
+              <Text style={styles.gainRangeText}>Max</Text>
+            </View>
+
+            <TouchableOpacity
+              style={sharedStyles.primaryButton}
+              onPress={handleConfirmGain}
+              activeOpacity={0.85}
+            >
+              <Text style={[sharedStyles.primaryButtonText, { fontSize: 16 }]}>Confirmar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[sharedStyles.primaryButton, sharedStyles.cancelButton]}
+              onPress={handleCancelModal}
+              activeOpacity={0.85}
+            >
+              <Text style={sharedStyles.cancelButtonText}>Cancelar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       {/* A gravar */}
       <Modal visible={modalStep === STEP_SAVING} transparent animationType="fade">
         <View style={styles.overlay}>
@@ -696,7 +773,35 @@ const styles = StyleSheet.create({
     marginTop: -8,
   },
   freqRangeText: {
-    fontSize: 11,
+    fontSize: 20,
+    color: colors.text.secondary,
+    fontWeight: '500',
+  },
+  gainValueWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: 6,
+    marginVertical: 4,
+  },
+  gainValue: {
+    fontSize: 40,
+    fontWeight: '800',
+    color: colors.primary,
+    letterSpacing: -1,
+  },
+  gainUnit: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: colors.text.secondary,
+  },
+  gainRange: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: -8,
+  },
+  gainRangeText: {
+    fontSize: 20,
     color: colors.text.secondary,
     fontWeight: '500',
   },
