@@ -253,7 +253,7 @@ export default function ModulesPage({ navigation }) {
         <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowWifiModal(false)}>
           <TouchableOpacity style={styles.modalCard} activeOpacity={1}>
             <View style={styles.modalIconWrap}>
-              <Text style={styles.emptyIcon}>             📶</Text>
+              <Text style={styles.modalIcon}>📶</Text>
             </View>
             <Text style={styles.modalTitle}>Ligação Wi-Fi necessária</Text>
             <Text style={styles.modalSubtitle}>
@@ -320,6 +320,17 @@ export default function ModulesPage({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  modalIconWrap: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  modalIcon: {
+    fontSize: 40,
+    textAlign: 'center',
+  },
+  
   container: {
     flex: 1,
     backgroundColor: colors.background,

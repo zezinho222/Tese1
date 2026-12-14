@@ -23,13 +23,16 @@ const MODULE_IP   = '192.168.4.1';
 
 // Opções de offset
 const OFFSET_OPTIONS = [
-  { label: '0.9 V', value: 0 },
+  { label: '0.9 V', value: 110 },
   { label: '1.9 V', value: 2500 },
   { label: '2.6 V', value: 3605 },
 ];
 
 // Fórmula de frequência
 const calcFreqValue = (hz) => Math.round((280e6) / (27 * hz));
+
+// Fórmula do ganho
+const calcGainValue = (gain) => Math.round((100000 - (500 * gain)) / gain);
 
 // Lista de sensores disponíveis
 const SENSORS = [
@@ -111,62 +114,91 @@ export default function ConnectModulePage({ navigation }) {
     }
   };
 
-  // Confirmar POT -> abre modal FREQ
-  const handleConfirmPot = () => {
-    if (!selectedOffset) {
-      setError('Seleciona um valor de offset.');
-      return;
-    }
-    setError('');
-    // Envia comando POT + valor ao módulo
-    moduleService.sendCommand('OFFSET');
-    moduleService.sendCommand(String(selectedOffset.value));
-    setModalStep(STEP_GAIN);
+  const wait = (ms) =>
+  new Promise(resolve => setTimeout(resolve, ms));
+
+// Confirmar OFFSET -> abre modal GAIN
+const handleConfirmPot = async () => {
+
+  if (!selectedOffset) {
+    setError('Seleciona um valor de offset.');
+    return;
+  }
+
+  setError('');
+
+  moduleService.sendCommand('OFFSET');
+
+  await wait(200);
+
+  moduleService.sendCommand(String(selectedOffset.value));
+
+  await wait(2500);
+
+  setModalStep(STEP_GAIN);
+};
+
+// Confirmar GAIN -> abre modal FREQ
+const handleConfirmGain = async () => {
+
+  const gain = calcGainValue(gainValue);
+
+  setError('');
+
+  moduleService.sendCommand('GAIN');
+
+  await wait(200);
+
+  moduleService.sendCommand(String(gain));
+
+  await wait(2500);
+
+  setModalStep(STEP_FREQ);
+};
+
+// Confirmar FREQ -> guarda tudo
+const handleConfirmFreq = async () => {
+
+  setError('');
+  setSaving(true);
+  setModalStep(STEP_SAVING);
+
+  const freqValue = calcFreqValue(freqHz);
+  const sensorString = getSensorString();
+
+  moduleService.sendCommand('FREQ');
+
+  await wait(200);
+
+  moduleService.sendCommand(String(freqValue));
+
+  await wait(2500);
+
+  const moduleData = {
+    name: 'ErgoControl',
+    ip: moduleService.getConnectedHost(),
+    port: 1234,
+    battery: null,
+    sensorSelection: sensorString,
+
+    offsetValue: semgOn ? selectedOffset.value : null,
+    offsetLabel: semgOn ? selectedOffset.label : null,
+
+    freqHz: semgOn ? freqHz : null,
+    freqValue,
+
+    gainValue,
+
+    calibrated: {
+      sEMG: false,
+      IMU: imuOn
+    },
+
+    mvc: null,
   };
 
-  // Confirmar GAIN
-  const handleConfirmGain = async () => {
-    const gainValue    = gainValue
-    const sensorString = getSensorString();
-
-    // Envia comando GAIN + valor ao módulo
-    moduleService.sendCommand('GAIN');
-    moduleService.sendCommand(String(gainValue));
-    
-    setError('');
-    setSaving(true);
-    setModalStep(STEP_FREQ);
-  };
-
-  // Confirmar FREQ -> guarda tudo 
-  const handleConfirmFreq = async () => {
-    setError('');
-    setSaving(true);
-    setModalStep(STEP_SAVING);
-
-    const freqValue    = calcFreqValue(freqHz);
-    const sensorString = getSensorString();
-
-    // Envia comando FREQ + valor ao módulo
-    moduleService.sendCommand('FREQ');
-    moduleService.sendCommand(String(freqValue));
-
-    const moduleData = {
-      name:            'ErgoControl',
-      ip:              MODULE_IP,
-      port:            80,
-      battery:         null,
-      sensorSelection: sensorString,
-      offsetValue:     semgOn ? selectedOffset.value : null,
-      offsetLabel:     semgOn ? selectedOffset.label : null,
-      // Só IMU: o utilizador não escolheu frequência, por isso não se guarda nem
-      // se mostra (o freqValue continua a ser enviado ao módulo, é interno)
-      freqHz:          semgOn ? freqHz : null,
-      freqValue,
-      gainValue,
-      calibrated:      { sEMG: false, IMU: imuOn },
-      mvc:             null,
-    };
+  // Mantém aqui o restante código original
+  // responsável por guardar os dados do módulo.
 
     // Guarda sempre localmente primeiro
     await syncService.queueModuleSave(moduleData);
@@ -516,6 +548,16 @@ export default function ConnectModulePage({ navigation }) {
             <View style={styles.gainRange}>
               <Text style={styles.gainRangeText}>Min</Text>
               <Text style={styles.gainRangeText}>Max</Text>
+            </View>
+
+            {/* Valor calculado */}
+            <View style={sharedStyles.helperBox}>
+              <Text style={[sharedStyles.helperText, { textAlign: 'center', fontStyle: 'normal' }]}>
+                Valor enviado ao módulo:{' '}
+                <Text style={{ fontWeight: '700', color: colors.text.primary }}>
+                  {calcGainValue(gainValue)}
+                </Text>
+              </Text>
             </View>
 
             <TouchableOpacity

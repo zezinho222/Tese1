@@ -180,13 +180,26 @@ export default function ScanModulesPage({ navigation }) {
     current.timer = setTimeout(fail, 10000);
 
     moduleService.connect({
+      host: address,
+
       onOpen: () => {
+        console.log('[ScanModulesPage] onOpen recebido');
+
         if (!current.failed && finish()) {
+          console.log('[ScanModulesPage] A abrir ConnectModule');
           navigation.replace('ConnectModule');
         }
       },
-      onError: fail,
-      onClose: fail,
+
+      onError: (e) => {
+        console.log('[ScanModulesPage] Erro:', e);
+        fail();
+      },
+
+      onClose: () => {
+        console.log('[ScanModulesPage] Ligação fechada');
+        fail();
+      },
     }).catch(fail);
   }
 
